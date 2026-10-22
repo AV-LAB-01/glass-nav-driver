@@ -1,0 +1,304 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>NAV DRIVER — Phone Demo (simulated glasses HUD)</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+:root{--accent:#06B6D4;--bg:#000;--fg:#fff;--dim:#777;--danger:#ff4444}
+body{background:#0b0b0b;color:var(--fg);font-family:'Segoe UI',system-ui,sans-serif;
+  display:flex;flex-direction:column;align-items:center;min-height:100vh;padding:12px;gap:12px}
+body.night{--accent:#ff3333;--fg:#ff6666;--dim:#661111}
+
+.banner{width:100%;max-width:420px;background:#111;border:1px solid #222;border-radius:8px;
+  padding:8px 10px;font-size:11px;color:var(--dim);text-align:center}
+.banner b{color:var(--accent)}
+
+/* The HUD "glasses screen" — square, scales to fit the phone viewport (max 420px,
+   same proportions as the real 600x600 glasses HUD). */
+.hud-wrap{width:100%;max-width:420px;aspect-ratio:1/1;position:relative;
+  background:#000;border-radius:18px;overflow:hidden;border:2px solid #222;
+  box-shadow:0 0 30px #000}
+.hud-top{position:absolute;top:0;left:0;right:0;display:flex;justify-content:space-between;
+  align-items:center;padding:4% 5%;z-index:10}
+.compass{font-size:min(5.5vw, 23.10px);font-weight:700;color:var(--accent)}
+.speed-box{text-align:right}
+.speed-val{font-size:min(7vw, 29.40px);font-weight:800;line-height:1}
+.speed-unit{font-size:min(2.6vw, 10.92px);color:var(--dim)}
+.speed-warn .speed-val{color:var(--danger)}
+
+.hud-center{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);text-align:center;width:90%}
+.arrow-icon{font-size:min(22vw, 92.40px);color:var(--accent);line-height:1;filter:drop-shadow(0 0 16px var(--accent))}
+.turn-text{font-size:min(4.2vw, 17.64px);margin-top:2%;font-weight:600}
+.turn-dist{font-size:min(7vw, 29.40px);color:var(--accent);font-weight:800;margin-top:1%}
+
+.hud-bottom{position:absolute;bottom:0;left:0;right:0;padding:4% 5%;z-index:10}
+.hud-eta{display:flex;justify-content:space-between;align-items:center;margin-bottom:3%}
+.eta-val{font-size:min(4.5vw, 18.90px);font-weight:700;color:var(--accent)}
+.eta-label{font-size:min(2.4vw, 10.08px);color:var(--dim)}
+.route-bar{width:100%;height:6px;background:#222;border-radius:3px;overflow:hidden}
+.route-progress{height:100%;background:var(--accent);border-radius:3px;transition:width .4s}
+
+.done-badge{position:absolute;inset:0;background:#000d;display:none;align-items:center;
+  justify-content:center;flex-direction:column;gap:6px;z-index:20;text-align:center}
+.done-badge.show{display:flex}
+.done-badge h2{color:var(--accent);font-size:min(6vw, 25.20px)}
+
+/* CONTROLS — stand-ins for voice / gesture / temple-tap / camera since there is no
+   real headset here. */
+.controls{width:100%;max-width:420px;display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.ctl{background:#141414;border:1px solid #2a2a2a;color:var(--fg);border-radius:10px;
+  padding:12px 10px;font-size:13px;cursor:pointer;text-align:center}
+.ctl.on{background:var(--accent);color:#000;border-color:var(--accent)}
+.ctl small{display:block;color:var(--dim);font-size:10px;margin-top:2px}
+.ctl.on small{color:#003}
+
+.transport{width:100%;max-width:420px;display:flex;gap:8px}
+.transport button{flex:1;background:var(--accent);color:#000;border:none;border-radius:10px;
+  padding:12px;font-size:13px;font-weight:700;cursor:pointer}
+.transport button.outline{background:transparent;border:1px solid #333;color:#fff;font-weight:600}
+
+.cam-box{width:100%;max-width:420px;background:#111;border:1px solid #222;border-radius:10px;
+  padding:10px;font-size:12px;color:var(--dim)}
+.cam-box video{width:100%;border-radius:8px;margin-top:6px;display:block}
+.cam-box .cam-placeholder{width:100%;height:120px;margin-top:6px;border-radius:8px;
+  background:#1a1a1a;display:flex;align-items:center;justify-content:center;color:#555;font-size:11px}
+
+footer{font-size:10px;color:#444;text-align:center;max-width:420px}
+a{color:var(--accent)}
+</style>
+</head>
+<body>
+
+<div class="banner">
+  <b>DEMO MODE</b> — simulated route &amp; sensor data for phone-browser testing.
+  Not medical advice. Not legal/traffic guidance — always follow posted signs and road rules.
+  <br><a href="index.html">&larr; Back to app</a>
+</div>
+
+<div class="hud-wrap" id="hudWrap">
+  <div class="hud-top">
+    <div class="compass" id="compass">N</div>
+    <div class="speed-box" id="speedBox">
+      <div class="speed-val" id="speedVal">0</div>
+      <div class="speed-unit" id="speedUnit">km/h</div>
+    </div>
+  </div>
+  <div class="hud-center">
+    <div class="arrow-icon" id="arrowIcon">&#x2B06;</div>
+    <div class="turn-text" id="turnText">Tap "Start Demo Route" below</div>
+    <div class="turn-dist" id="turnDist"></div>
+  </div>
+  <div class="hud-bottom">
+    <div class="hud-eta">
+      <div><div class="eta-val" id="etaVal">--</div><div class="eta-label">ETA</div></div>
+      <div style="text-align:center"><div class="eta-val" id="distVal">--</div><div class="eta-label">DIST</div></div>
+      <div style="text-align:right"><div class="eta-val" id="stepVal">--</div><div class="eta-label">STEP</div></div>
+    </div>
+    <div class="route-bar"><div class="route-progress" id="routeProgress" style="width:0%"></div></div>
+  </div>
+  <div class="done-badge" id="doneBadge">
+    <h2>Arrived</h2>
+    <div style="font-size:3vw;color:#aaa">Demo route complete</div>
+  </div>
+</div>
+
+<div class="transport">
+  <button id="btnStart">Start Demo Route</button>
+  <button class="outline" id="btnReset">Reset</button>
+</div>
+
+<div class="controls">
+  <button type="button" class="ctl" id="ctlVoice">&#x1F50A; Voice<small>announces each turn</small></button>
+  <button type="button" class="ctl" id="ctlGesture">&#x1F449; Gesture<small>swipe = next turn</small></button>
+  <button type="button" class="ctl" id="ctlTemple">&#x1F576; Temple-tap<small>toggle night mode</small></button>
+  <button type="button" class="ctl" id="ctlCamera">&#x1F4F7; Camera<small>optional pass-through</small></button>
+</div>
+
+<div class="cam-box" id="camBox" style="display:none">
+  <span id="camStatus">Camera off.</span>
+  <div class="cam-placeholder" id="camPlaceholder">no feed</div>
+</div>
+
+<footer>
+  AeternusVita &middot; glass-nav-driver phone demo &middot; works over plain HTTP on a LAN
+  (camera/mic need HTTPS or localhost — this demo runs fine without them).
+</footer>
+
+<script src="nav-utils.js"></script>
+<script>
+'use strict';
+var NU = window.NavUtils;
+var $ = function (id) { return document.getElementById(id); };
+
+// Canned demo route — no network calls, mirrors the shape of a real OSRM route.
+var ROUTE = [
+  { icon: '⬆', text: 'Continue straight', distM: 400 },
+  { icon: '↗', text: 'Turn right on Main St', distM: 250 },
+  { icon: '↖', text: 'Turn left on 5th Ave', distM: 600 },
+  { icon: '↻', text: 'Take the roundabout, 2nd exit', distM: 150 },
+  { icon: '⬆', text: 'Continue straight', distM: 300 },
+  { icon: '●', text: 'Arrive at destination', distM: 0 }
+];
+var TOTAL_DIST = ROUTE.reduce(function (sum, s) { return sum + s.distM; }, 0);
+var SIM_SPEED_MPS = 11; // ~40 km/h, fixed pace for a predictable demo
+
+var state = {
+  running: false,
+  timer: null,
+  stepIndex: 0,
+  distIntoStep: 0,
+  traveled: 0,
+  voiceOn: true,
+  nightOn: false
+};
+
+function render() {
+  var step = ROUTE[state.stepIndex] || ROUTE[ROUTE.length - 1];
+  var remainInStep = Math.max(0, step.distM - state.distIntoStep);
+  var remainTotal = Math.max(0, TOTAL_DIST - state.traveled);
+
+  $('arrowIcon').textContent = step.icon;
+  $('turnText').textContent = step.text;
+  $('turnDist').textContent = remainInStep > 0 ? Math.round(remainInStep) + ' m' : '';
+  $('stepVal').textContent = (state.stepIndex + 1) + '/' + ROUTE.length;
+  $('distVal').textContent = (remainTotal / 1000).toFixed(1) + ' km';
+  $('etaVal').textContent = NU.formatEta(remainTotal / SIM_SPEED_MPS);
+  $('speedVal').textContent = NU.formatSpeed(state.running ? SIM_SPEED_MPS : 0, 'metric');
+  $('routeProgress').style.width = NU.routeProgressPct(state.traveled, TOTAL_DIST) + '%';
+
+  var compassDirs = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
+  $('compass').textContent = compassDirs[state.stepIndex % compassDirs.length];
+
+  $('doneBadge').classList.toggle('show', state.traveled >= TOTAL_DIST);
+}
+
+function speak(text) {
+  if (!state.voiceOn || !window.speechSynthesis) return;
+  try {
+    var u = new SpeechSynthesisUtterance(text);
+    window.speechSynthesis.speak(u);
+  } catch (e) { /* speech not available — silent fallback */ }
+}
+
+function advanceStep() {
+  if (state.stepIndex >= ROUTE.length - 1) return;
+  state.traveled = ROUTE.slice(0, state.stepIndex + 1).reduce(function (sum, s) { return sum + s.distM; }, 0);
+  state.stepIndex += 1;
+  state.distIntoStep = 0;
+  speak(ROUTE[state.stepIndex].text);
+  render();
+}
+
+function tick() {
+  if (!state.running) return;
+  var step = ROUTE[state.stepIndex];
+  var distance = Math.min(SIM_SPEED_MPS, Math.max(0, step.distM - state.distIntoStep));
+  state.distIntoStep += distance;
+  state.traveled += distance;
+  if (state.distIntoStep >= step.distM && state.stepIndex < ROUTE.length - 1) {
+    advanceStep();
+  }
+  if (state.traveled >= TOTAL_DIST) {
+    state.running = false;
+    clearInterval(state.timer);
+    $('btnStart').textContent = 'Start Demo Route';
+  }
+  render();
+}
+
+$('btnStart').onclick = function () {
+  if (state.running) {
+    state.running = false;
+    clearInterval(state.timer);
+    $('btnStart').textContent = 'Resume Demo Route';
+    render();
+    return;
+  }
+  if (state.traveled >= TOTAL_DIST) $('btnReset').onclick();
+  state.running = true;
+  $('btnStart').textContent = 'Pause';
+  if (state.stepIndex === 0 && state.traveled === 0) speak(ROUTE[0].text);
+  state.timer = setInterval(tick, 1000);
+  render();
+};
+
+$('btnReset').onclick = function () {
+  state.running = false;
+  clearInterval(state.timer);
+  state.stepIndex = 0;
+  state.distIntoStep = 0;
+  state.traveled = 0;
+  $('btnStart').textContent = 'Start Demo Route';
+  render();
+};
+
+// ---- Simulated glasses inputs (no real headset available to test against) ----
+$('ctlVoice').onclick = function () {
+  state.voiceOn = !state.voiceOn;
+  $('ctlVoice').classList.toggle('on', state.voiceOn);
+};
+$('ctlVoice').classList.add('on');
+
+$('ctlGesture').onclick = function () { advanceStep(); };
+
+$('ctlTemple').onclick = function () {
+  state.nightOn = !state.nightOn;
+  document.body.classList.toggle('night', state.nightOn);
+  $('ctlTemple').classList.toggle('on', state.nightOn);
+};
+
+// Optional camera pass-through preview. Needs HTTPS or localhost; falls back
+// gracefully to a placeholder on plain-HTTP LAN serving (the default for this demo).
+var camStream = null;
+var cameraRequest = 0;
+$('ctlCamera').onclick = function () {
+  var box = $('camBox');
+  if (box.style.display === 'none') {
+    box.style.display = 'block';
+    $('ctlCamera').classList.add('on');
+    requestCamera();
+  } else {
+    box.style.display = 'none';
+    $('ctlCamera').classList.remove('on');
+    stopCamera();
+  }
+};
+
+function requestCamera() {
+  var request = ++cameraRequest;
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+    $('camStatus').textContent = 'Camera API unavailable in this browser context. Showing placeholder.';
+    return;
+  }
+  navigator.mediaDevices.getUserMedia({ video: true, audio: false }).then(function (stream) {
+    if (request !== cameraRequest) {
+      stream.getTracks().forEach(function (track) { track.stop(); });
+      return;
+    }
+    camStream = stream;
+    var video = document.createElement('video');
+    video.autoplay = true;
+    video.playsInline = true;
+    video.srcObject = stream;
+    $('camPlaceholder').replaceWith(video);
+    video.id = 'camPlaceholder';
+    $('camStatus').textContent = 'Live camera pass-through (demo only).';
+  }).catch(function () {
+    $('camStatus').textContent = 'Camera needs HTTPS or localhost on this LAN — showing placeholder instead.';
+  });
+}
+
+function stopCamera() {
+  cameraRequest++;
+  if (camStream) {
+    camStream.getTracks().forEach(function (t) { t.stop(); });
+    camStream = null;
+  }
+}
+
+render();
+</script>
+</body>
+</html>

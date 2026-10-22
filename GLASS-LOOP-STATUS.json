@@ -1,0 +1,16 @@
+{
+  "round": 1,
+  "tests_ok": true,
+  "tests_passed": 12,
+  "tests_failed": 0,
+  "build_ok": true,
+  "demo_ok": true,
+  "demo_path": "dist/demo.html",
+  "remaining_issues": [
+    "Phone/browser rendering, real GPS, speech output and glasses hardware were not tested; demo verification used a Node VM with a simulated DOM.",
+    "Remaining distance to the next turn uses straight-line GPS distance; curved-road accuracy requires route projection.",
+    "Supabase authentication and Stripe payments remain placeholder/demo integrations; live services were not tested.",
+    "Build preserves existing dist files to obey the no-deletion rule; obsolete files from earlier builds require human review."
+  ],
+  "summary": "Fixed arrival completion and immediate HUD updates, remaining-distance estimates, duplicate turn warnings, GPS watcher cleanup, compass permission rejection, demo gesture/timed progress and replay, late camera cancellation, HUD font scaling and keyboard controls, finite route progress, relative PWA paths and app-cache ownership, malformed URL/traversal handling, and non-destructive build filtering. Final npm test: 12 passed, 0 failed; npm run build passed. Six JS/MJS files passed node --check, three inline scripts compiled, and all nine local references in dist/index.html and dist/demo.html exist. Demo controls and route completion passed simulated-DOM tests without camera/mic. No network, installs, publishing or device tests."
+}

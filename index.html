@@ -1,0 +1,732 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta name="mrbd-web-app-capable" content="yes">
+<!-- Google Analytics 4 -->
+<script async src="https://www.googletagmanager.com/gtag/js?id=G-0985K3ZXDR"></script>
+<script>window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}gtag('js',new Date());gtag('config','G-0985K3ZXDR');</script>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=600,height=600,initial-scale=1">
+<title>NAV DRIVER — Smart Glass Navigation HUD</title>
+<meta name="description" content="Turn-by-turn driving navigation HUD for Meta Ray-Ban smart glasses. Real-time directions, speed, ETA. $4.99/mo.">
+<meta name="keywords" content="smart glasses navigation, Meta Ray-Ban HUD, driving directions, heads up display, glass nav driver">
+<meta name="author" content="AeternusVita">
+<meta name="robots" content="index,follow">
+<link rel="canonical" href="https://aeternusvita.io/wearables/glass-nav-driver/">
+<!-- Open Graph -->
+<meta property="og:title" content="NAV DRIVER — Smart Glass Navigation HUD">
+<meta property="og:description" content="Turn-by-turn driving navigation overlay for Meta Ray-Ban smart glasses.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://aeternusvita.io/wearables/glass-nav-driver/">
+<meta property="og:image" content="https://aeternusvita.io/wearables/glass-nav-driver/og-image.png">
+<!-- Twitter -->
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="NAV DRIVER — Smart Glass Navigation HUD">
+<meta name="twitter:description" content="Turn-by-turn driving navigation for smart glasses.">
+<!-- PWA -->
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#06B6D4">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<!-- Structured Data -->
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"WebApplication","name":"NAV DRIVER","description":"Turn-by-turn driving navigation HUD for smart glasses","applicationCategory":"NavigationApplication","operatingSystem":"Web","offers":{"@type":"Offer","price":"4.99","priceCurrency":"USD","description":"Monthly subscription"},"author":{"@type":"Organization","name":"AeternusVita","url":"https://aeternusvita.io"}}
+</script>
+<!-- Supabase -->
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<!-- Stripe -->
+<script src="https://js.stripe.com/v3/"></script>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+:root{--accent:#06B6D4;--bg:#000;--fg:#fff;--dim:#666;--danger:#ff4444;--warn:#ffaa00}
+body{width:600px;height:600px;background:var(--bg);color:var(--fg);font-family:'Segoe UI',system-ui,sans-serif;overflow:hidden;position:relative}
+body.night{--accent:#ff3333;--fg:#ff6666;--dim:#661111}
+
+/* SCREENS */
+.screen{display:none;width:100%;height:100%;position:absolute;top:0;left:0;flex-direction:column;align-items:center;justify-content:center}
+.screen.active{display:flex}
+
+/* ONBOARDING */
+#onboardScreen{padding:40px;gap:14px;text-align:center}
+#onboardScreen h1{color:var(--accent);font-size:26px}
+#onboardScreen .sub{font-size:13px;opacity:0.7;max-width:420px;line-height:1.5}
+#onboardScreen .ob-preview{width:280px;height:140px;border:1px solid #222;border-radius:12px;background:#0a0a0a;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;margin:8px 0}
+#onboardScreen .ob-preview .arrow-icon{font-size:48px;color:var(--accent);filter:drop-shadow(0 0 12px var(--accent))}
+#onboardScreen .ob-preview .turn-text{font-size:13px;color:var(--fg)}
+.ob-steps{display:flex;gap:16px;font-size:11px;opacity:0.6;margin-bottom:4px}
+
+/* LOGIN */
+#loginScreen{padding:40px;gap:12px}
+#loginScreen h1{color:var(--accent);font-size:28px;margin-bottom:4px}
+#loginScreen .sub{font-size:13px;opacity:0.6;margin-bottom:16px}
+#loginScreen input{width:280px;padding:12px 16px;background:#111;border:1px solid #333;border-radius:8px;color:#fff;font-size:14px}
+#loginScreen input:focus{outline:none;border-color:var(--accent)}
+.btn{background:var(--accent);color:#000;border:none;padding:12px 24px;border-radius:8px;font-size:15px;font-weight:600;cursor:pointer;width:280px;text-align:center}
+.btn:active{opacity:0.8}
+.btn-outline{background:transparent;border:1px solid #333;color:#fff}
+.btn-google{background:#fff;color:#333;display:flex;align-items:center;justify-content:center;gap:8px}
+.divider{display:flex;align-items:center;gap:12px;width:280px;color:#555;font-size:12px}
+.divider::before,.divider::after{content:'';flex:1;border-top:1px solid #333}
+#loginScreen .toggle{font-size:12px;color:var(--accent);cursor:pointer;margin-top:4px}
+
+/* NAV HUD */
+#navScreen{padding:0}
+.hud-top{position:absolute;top:0;left:0;right:0;display:flex;justify-content:space-between;align-items:center;padding:12px 16px;z-index:10}
+.hud-top .compass{font-size:22px;font-weight:700;color:var(--accent);min-width:50px}
+.hud-top .speed-box{text-align:right}
+.hud-top .speed-val{font-size:28px;font-weight:800;color:var(--fg);line-height:1}
+.hud-top .speed-unit{font-size:11px;color:var(--dim)}
+.speed-warn .speed-val{color:var(--danger)!important;animation:pulse 0.5s infinite alternate}
+@keyframes pulse{from{opacity:1}to{opacity:0.5}}
+
+.hud-center{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);text-align:center}
+.arrow-icon{font-size:120px;color:var(--accent);line-height:1;filter:drop-shadow(0 0 20px var(--accent))}
+.turn-text{font-size:18px;color:var(--fg);margin-top:4px;font-weight:600}
+.turn-dist{font-size:32px;color:var(--accent);font-weight:800;margin-top:2px}
+
+.hud-bottom{position:absolute;bottom:0;left:0;right:0;padding:12px 16px;z-index:10}
+.hud-eta{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
+.eta-val{font-size:20px;font-weight:700;color:var(--accent)}
+.eta-label{font-size:11px;color:var(--dim)}
+.route-bar{width:100%;height:4px;background:#222;border-radius:2px;overflow:hidden}
+.route-progress{height:100%;background:var(--accent);border-radius:2px;transition:width 0.5s}
+
+.hud-search{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:90%;max-width:500px;text-align:center}
+.hud-search input{width:100%;padding:14px 20px;background:#111;border:2px solid var(--accent);border-radius:12px;color:#fff;font-size:16px;text-align:center}
+.hud-search input:focus{outline:none}
+.search-results{max-height:200px;overflow-y:auto;margin-top:8px;text-align:left}
+.search-results div{padding:10px 16px;background:#111;border-bottom:1px solid #222;cursor:pointer;font-size:13px}
+.search-results div:hover{background:#1a1a1a;color:var(--accent)}
+
+/* CONTROLS OVERLAY */
+.hud-controls{position:absolute;top:50px;right:12px;display:flex;flex-direction:column;gap:8px;z-index:20}
+.ctrl-btn{width:36px;height:36px;border-radius:50%;background:#111;border:1px solid #333;color:var(--fg);font-size:16px;cursor:pointer;display:flex;align-items:center;justify-content:center}
+.ctrl-btn:active{background:var(--accent);color:#000}
+.ctrl-btn.on{background:var(--accent);color:#000}
+
+/* SETTINGS PANEL */
+#settingsPanel{position:absolute;top:0;right:-300px;width:280px;height:100%;background:#0a0a0a;border-left:1px solid #222;padding:20px;z-index:30;transition:right 0.3s;overflow-y:auto}
+#settingsPanel.open{right:0}
+#settingsPanel h2{color:var(--accent);font-size:18px;margin-bottom:16px}
+.setting-row{display:flex;justify-content:space-between;align-items:center;padding:10px 0;border-bottom:1px solid #1a1a1a;font-size:13px}
+.setting-row select,.setting-row input[type=number]{background:#111;border:1px solid #333;color:#fff;padding:4px 8px;border-radius:4px;font-size:13px}
+.setting-row select{width:120px}
+
+/* PAYWALL */
+#paywallScreen{padding:40px;gap:16px;text-align:center}
+#paywallScreen h2{color:var(--accent);font-size:24px}
+#paywallScreen p{opacity:0.7;font-size:14px;max-width:400px}
+
+/* COOKIE BANNER */
+#cookieBanner{position:fixed;bottom:0;left:0;right:0;background:#111;padding:12px 16px;display:flex;align-items:center;justify-content:space-between;font-size:12px;z-index:50;border-top:1px solid #333}
+#cookieBanner.hidden{display:none}
+#cookieBanner button{padding:6px 14px;border-radius:4px;border:none;cursor:pointer;font-size:12px;font-weight:600}
+#cookieBanner .cb-accept{background:var(--accent);color:#000}
+#cookieBanner .cb-decline{background:#333;color:#fff;margin-left:8px}
+
+/* PROMO BAR */
+.promo{position:fixed;top:0;width:100%;background:#06B6D411;padding:4px;text-align:center;font-size:10px;z-index:40}
+.promo a{color:var(--accent);text-decoration:none}
+
+.version{position:fixed;bottom:4px;right:8px;font-size:9px;color:#333;z-index:1}
+</style>
+</head>
+<body>
+
+<!-- PROMO BAR -->
+<div class="promo"><a href="https://aeternusvita.io/wearables">More AV Glass Apps &#x2192;</a> &middot; <a href="demo.html">Phone Demo</a></div>
+
+<!-- ONBOARDING SCREEN (see the value before any sign-in/paywall) -->
+<div id="onboardScreen" class="screen active">
+  <h1 id="ob-title">NAV DRIVER</h1>
+  <div class="sub" id="ob-tagline">Glanceable turn-by-turn directions right in your glasses — speed, ETA and the next turn, no phone needed.</div>
+  <div class="ob-preview">
+    <div class="arrow-icon">&#x2B06;</div>
+    <div class="turn-text">Turn right in 200m</div>
+  </div>
+  <div class="ob-steps"><span>1. Pick a destination</span><span>2. Follow the HUD</span><span>3. Arrive</span></div>
+  <button class="btn" id="obStart">Get Started</button>
+  <button class="btn btn-outline" id="obDemo">Try the Demo First</button>
+</div>
+
+<!-- LOGIN SCREEN -->
+<div id="loginScreen" class="screen">
+  <h1 id="l-title">NAV DRIVER</h1>
+  <div class="sub" id="l-tagline">Heads-up driving navigation for smart glasses</div>
+  <input type="email" id="authEmail" placeholder="Email">
+  <input type="password" id="authPass" placeholder="Password" style="display:none">
+  <button class="btn" id="authBtn">Sign In</button>
+  <div class="divider"><span>or</span></div>
+  <button class="btn btn-google" id="googleBtn">
+    <svg width="18" height="18" viewBox="0 0 48 48"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59A14.5 14.5 0 019.5 24c0-1.59.28-3.14.76-4.59l-7.98-6.19A23.9 23.9 0 000 24c0 3.77.9 7.34 2.44 10.51l8.09-5.92z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg>
+    <span id="l-google">Sign in with Google</span>
+  </button>
+  <div class="toggle" id="authToggle">Create Account</div>
+  <div style="margin-top:12px;font-size:10px;opacity:0.3">
+    <a href="privacy-policy.html" style="color:var(--accent)">Privacy</a> &middot;
+    <a href="terms.html" style="color:var(--accent)">Terms</a>
+  </div>
+</div>
+
+<!-- NAV SCREEN -->
+<div id="navScreen" class="screen">
+  <!-- SEARCH STATE -->
+  <div class="hud-search" id="searchBox">
+    <input type="text" id="destInput" placeholder="Enter destination…" autocomplete="off">
+    <div class="search-results" id="searchResults"></div>
+  </div>
+
+  <!-- HUD STATE (hidden until navigating) -->
+  <div id="hudActive" style="display:none">
+    <div class="hud-top">
+      <div class="compass" id="compass">N</div>
+      <div class="speed-box" id="speedBox">
+        <div class="speed-val" id="speedVal">0</div>
+        <div class="speed-unit" id="speedUnit">km/h</div>
+      </div>
+    </div>
+    <div class="hud-center">
+      <div class="arrow-icon" id="arrowIcon">&#x2B06;</div>
+      <div class="turn-text" id="turnText">Continue straight</div>
+      <div class="turn-dist" id="turnDist"></div>
+    </div>
+    <div class="hud-bottom">
+      <div class="hud-eta">
+        <div><div class="eta-val" id="etaVal">--</div><div class="eta-label" id="etaLabel">ETA</div></div>
+        <div style="text-align:center"><div class="eta-val" id="distVal">--</div><div class="eta-label" id="distLabel">DIST</div></div>
+        <div style="text-align:right"><div class="eta-val" id="trialCount" style="font-size:14px"></div></div>
+      </div>
+      <div class="route-bar"><div class="route-progress" id="routeProgress" style="width:0%"></div></div>
+    </div>
+  </div>
+
+  <!-- CONTROLS -->
+  <div class="hud-controls">
+    <button class="ctrl-btn" id="btnVoice" title="Voice">&#x1F50A;</button>
+    <button class="ctrl-btn" id="btnNight" title="Night mode">&#x1F319;</button>
+    <button class="ctrl-btn" id="btnSettings" title="Settings">&#x2699;</button>
+    <button class="ctrl-btn" id="btnStop" title="Stop" style="display:none">&#x2715;</button>
+  </div>
+
+  <!-- SETTINGS PANEL -->
+  <div id="settingsPanel">
+    <h2 id="s-title">Settings</h2>
+    <div class="setting-row"><span id="s-lang">Language</span><select id="langSelect">
+      <option value="en">English</option><option value="es">Espa&#xF1;ol</option>
+      <option value="fr">Fran&#xE7;ais</option><option value="de">Deutsch</option>
+      <option value="ja">&#x65E5;&#x672C;&#x8A9E;</option><option value="ko">&#xD55C;&#xAD6D;&#xC5B4;</option>
+      <option value="zh">&#x4E2D;&#x6587;</option><option value="pt">Portugu&#xEA;s</option>
+      <option value="it">Italiano</option><option value="ar">&#x0627;&#x0644;&#x0639;&#x0631;&#x0628;&#x064A;&#x0629;</option>
+    </select></div>
+    <div class="setting-row"><span id="s-units">Units</span><select id="unitSelect">
+      <option value="metric">Metric (km)</option><option value="imperial">Imperial (mi)</option>
+    </select></div>
+    <div class="setting-row"><span id="s-speedLimit">Speed Limit</span><input type="number" id="speedLimitInput" value="120" min="0" max="300" style="width:70px"> <span id="s-speedUnit">km/h</span></div>
+    <div class="setting-row"><span>Free routes</span><span id="s-freeCount">5</span></div>
+    <div style="margin-top:20px">
+      <button class="btn" id="btnSubscribe" style="width:100%;font-size:13px">Subscribe — $4.99/mo</button>
+    </div>
+    <div style="margin-top:12px">
+      <button class="btn btn-outline" id="btnLogout" style="width:100%;font-size:13px">Log Out</button>
+    </div>
+    <div style="margin-top:16px;font-size:10px;opacity:0.4;text-align:center">
+      <a href="privacy-policy.html" style="color:var(--accent)">Privacy</a> &middot;
+      <a href="terms.html" style="color:var(--accent)">Terms</a>
+    </div>
+  </div>
+</div>
+
+<!-- PAYWALL SCREEN -->
+<div id="paywallScreen" class="screen">
+  <h2 id="pw-title">Free Trial Ended</h2>
+  <p id="pw-msg">You've used all 5 free routes. Subscribe to continue navigating.</p>
+  <button class="btn" id="pwSubscribe">Subscribe — $4.99/mo</button>
+  <button class="btn btn-outline" id="pwBack" style="width:280px;margin-top:8px">Back</button>
+</div>
+
+<!-- COOKIE BANNER -->
+<div id="cookieBanner">
+  <span id="cb-msg">We use cookies for essential functionality.</span>
+  <div>
+    <button class="cb-accept" id="cbAccept">Accept</button>
+    <button class="cb-decline" id="cbDecline">Decline</button>
+  </div>
+</div>
+
+<div class="version">AeternusVita &middot; v3.0</div>
+
+<script src="nav-utils.js"></script>
+<script>
+/* ==============================
+   GLASS NAV DRIVER — V3 CORE
+   ============================== */
+
+// ---- CONFIG ----
+const SUPABASE_URL = 'YOUR_SUPABASE_URL';
+const SUPABASE_ANON_KEY = 'YOUR_SUPABASE_ANON_KEY';
+const STRIPE_PK = 'YOUR_STRIPE_PUBLISHABLE_KEY';
+const FREE_ROUTE_LIMIT = 5;
+const NOMINATIM_URL = 'https://nominatim.openstreetmap.org';
+const OSRM_URL = 'https://router.project-osrm.org';
+
+// ---- STATE ----
+const NU = window.NavUtils;
+let currentUser = null;
+let locale = {};
+let lang = localStorage.getItem('nav-lang') || 'en';
+let units = localStorage.getItem('nav-units') || 'metric';
+let speedLimit = parseInt(localStorage.getItem('nav-speed-limit') || '120');
+let voiceEnabled = localStorage.getItem('nav-voice') !== 'false';
+let nightMode = localStorage.getItem('nav-night') === 'true';
+let routesUsed = parseInt(localStorage.getItem('nav-routes-used') || '0');
+let isSubscribed = false;
+let isNavigating = false;
+let watchId = null;
+let currentPos = null;
+let routeData = null;
+let routeCoords = [];
+let currentStepIndex = 0;
+let warnedStepIndex = -1;
+let totalRouteDist = 0;
+let searchTimeout = null;
+
+// ---- SUPABASE INIT ----
+let supabase;
+try {
+  supabase = window.supabase ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY) : null;
+} catch(e) { supabase = null; }
+
+// ---- STRIPE INIT ----
+let stripe;
+try { stripe = window.Stripe ? window.Stripe(STRIPE_PK) : null; } catch(e) { stripe = null; }
+
+// ---- DOM ----
+const $ = id => document.getElementById(id);
+const screens = document.querySelectorAll('.screen');
+function showScreen(id) {
+  screens.forEach(s => s.classList.remove('active'));
+  $(id).classList.add('active');
+}
+
+// ---- i18n ----
+async function loadLocale(l) {
+  try {
+    const r = await fetch(`locales/${l}.json`);
+    locale = await r.json();
+    lang = l;
+    localStorage.setItem('nav-lang', l);
+    applyLocale();
+  } catch(e) {
+    if (l !== 'en') loadLocale('en');
+  }
+}
+function t(key) { return locale[key] || key; }
+function applyLocale() {
+  $('l-title').textContent = t('appName');
+  $('l-tagline').textContent = t('tagline');
+  $('authBtn').textContent = t('login');
+  $('l-google').textContent = t('loginGoogle');
+  $('authEmail').placeholder = t('loginEmail');
+  $('authPass').placeholder = t('loginPassword');
+  $('destInput').placeholder = t('search');
+  $('etaLabel').textContent = t('eta');
+  $('distLabel').textContent = t('distance');
+  $('s-title').textContent = t('settings');
+  $('s-lang').textContent = t('language');
+  $('s-speedLimit').textContent = t('speedLimit');
+  $('btnSubscribe').textContent = t('subscribe');
+  $('btnLogout').textContent = t('logout');
+  $('pw-title').textContent = t('paywall');
+  $('pw-msg').textContent = t('paywall');
+  $('pwSubscribe').textContent = t('subscribe');
+  $('cb-msg').textContent = t('cookieMsg');
+  $('cbAccept').textContent = t('cookieAccept');
+  $('cbDecline').textContent = t('cookieDecline');
+  $('speedUnit').textContent = units === 'metric' ? t('kph') : t('mph');
+  document.documentElement.lang = lang;
+  if (lang === 'ar') document.documentElement.dir = 'rtl'; else document.documentElement.dir = 'ltr';
+}
+
+// ---- COOKIE BANNER ----
+if (localStorage.getItem('nav-cookies')) $('cookieBanner').classList.add('hidden');
+$('cbAccept').onclick = () => { localStorage.setItem('nav-cookies','accepted'); $('cookieBanner').classList.add('hidden'); };
+$('cbDecline').onclick = () => { localStorage.setItem('nav-cookies','declined'); $('cookieBanner').classList.add('hidden'); };
+
+// ---- AUTH ----
+let isSignup = false;
+$('obStart').onclick = () => showScreen('loginScreen');
+$('obDemo').onclick = () => { window.location.href = 'demo.html'; };
+
+$('authToggle').onclick = () => {
+  isSignup = !isSignup;
+  $('authPass').style.display = 'block';
+  $('authToggle').textContent = isSignup ? t('login') : t('loginSignup');
+  $('authBtn').textContent = isSignup ? t('loginSignup') : t('login');
+};
+
+$('authBtn').onclick = async () => {
+  const email = $('authEmail').value.trim();
+  const pass = $('authPass').value;
+  if (!email) return;
+  if (!supabase) { fakeLogin(email); return; }
+  try {
+    let res;
+    if (isSignup) {
+      res = await supabase.auth.signUp({ email, password: pass });
+    } else {
+      if (!pass) {
+        res = await supabase.auth.signInWithOtp({ email });
+        $('authBtn').textContent = 'Check your email for magic link';
+        return;
+      }
+      res = await supabase.auth.signInWithPassword({ email, password: pass });
+    }
+    if (res.error) throw res.error;
+    currentUser = res.data.user || { email };
+    enterApp();
+  } catch(e) { fakeLogin(email); }
+};
+
+$('googleBtn').onclick = async () => {
+  if (!supabase) { fakeLogin('google-user'); return; }
+  try {
+    await supabase.auth.signInWithOAuth({ provider: 'google' });
+  } catch(e) { fakeLogin('google-user'); }
+};
+
+function fakeLogin(email) {
+  currentUser = { email };
+  enterApp();
+}
+
+function enterApp() {
+  showScreen('navScreen');
+  startGeolocation();
+  updateTrialUI();
+}
+
+$('btnLogout').onclick = async () => {
+  if (supabase) try { await supabase.auth.signOut(); } catch(e){}
+  currentUser = null;
+  isNavigating = false;
+  stopNavigation();
+  if (watchId !== null) navigator.geolocation.clearWatch(watchId);
+  watchId = null;
+  showScreen('loginScreen');
+};
+
+// Check existing session
+(async () => {
+  if (supabase) {
+    try {
+      const { data } = await supabase.auth.getSession();
+      if (data?.session?.user) {
+        currentUser = data.session.user;
+        enterApp();
+      }
+    } catch(e){}
+  }
+})();
+
+// ---- GEOLOCATION ----
+function startGeolocation() {
+  if (!navigator.geolocation || watchId !== null) return;
+  watchId = navigator.geolocation.watchPosition(
+    pos => {
+      currentPos = { lat: pos.coords.latitude, lng: pos.coords.longitude };
+      const spd = pos.coords.speed;
+      if (spd !== null && spd >= 0) {
+        const displaySpeed = NavUtils.formatSpeed(spd, units);
+        $('speedVal').textContent = displaySpeed;
+        // Speed warning
+        const box = $('speedBox');
+        if (displaySpeed > speedLimit) box.classList.add('speed-warn');
+        else box.classList.remove('speed-warn');
+      }
+      if (isNavigating) updateNavigation();
+    },
+    err => {},
+    { enableHighAccuracy: true, maximumAge: 2000, timeout: 10000 }
+  );
+}
+
+// ---- COMPASS ----
+function initCompass() {
+  if (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function') {
+    DeviceOrientationEvent.requestPermission().then(p => {
+      if (p === 'granted') window.addEventListener('deviceorientation', handleOrientation);
+    }).catch(() => {});
+  } else {
+    window.addEventListener('deviceorientation', handleOrientation);
+  }
+}
+function handleOrientation(e) {
+  let heading = e.alpha;
+  if (Number.isFinite(e.webkitCompassHeading)) heading = e.webkitCompassHeading;
+  if (!Number.isFinite(heading)) return;
+  const dirs = ['N','NE','E','SE','S','SW','W','NW'];
+  const idx = Math.round(heading / 45) % 8;
+  $('compass').textContent = dirs[idx];
+}
+initCompass();
+
+// ---- SEARCH (Nominatim) ----
+$('destInput').addEventListener('input', e => {
+  clearTimeout(searchTimeout);
+  const q = e.target.value.trim();
+  if (q.length < 3) { $('searchResults').innerHTML = ''; return; }
+  searchTimeout = setTimeout(() => searchAddress(q), 400);
+});
+
+async function searchAddress(q) {
+  try {
+    const r = await fetch(`${NOMINATIM_URL}/search?format=json&q=${encodeURIComponent(q)}&limit=5`, {
+      headers: { 'Accept-Language': lang }
+    });
+    const data = await r.json();
+    const el = $('searchResults');
+    el.innerHTML = '';
+    data.forEach(d => {
+      const div = document.createElement('div');
+      div.textContent = d.display_name;
+      div.onclick = () => startRoute(parseFloat(d.lat), parseFloat(d.lon), d.display_name);
+      el.appendChild(div);
+    });
+  } catch(e){}
+}
+
+// ---- ROUTING (OSRM) ----
+async function startRoute(destLat, destLon, destName) {
+  // Check paywall
+  if (!isSubscribed && routesUsed >= FREE_ROUTE_LIMIT) {
+    showScreen('paywallScreen');
+    return;
+  }
+
+  if (!currentPos) {
+    // Try to get position once
+    try {
+      const p = await new Promise((res, rej) => navigator.geolocation.getCurrentPosition(res, rej, { enableHighAccuracy: true, timeout: 10000 }));
+      currentPos = { lat: p.coords.latitude, lng: p.coords.longitude };
+    } catch(e) {
+      alert('Cannot get current location. Please enable GPS.');
+      return;
+    }
+  }
+
+  try {
+    const url = `${OSRM_URL}/route/v1/driving/${currentPos.lng},${currentPos.lat};${destLon},${destLat}?overview=full&geometries=geojson&steps=true`;
+    const r = await fetch(url);
+    const data = await r.json();
+    if (!data.routes || !data.routes.length) { alert('No route found'); return; }
+
+    routeData = data.routes[0];
+    routeCoords = routeData.geometry.coordinates.map(c => ({ lat: c[1], lng: c[0] }));
+    totalRouteDist = routeData.distance;
+    currentStepIndex = 0;
+    warnedStepIndex = -1;
+
+    // Increment route count
+    if (!isSubscribed) {
+      routesUsed++;
+      localStorage.setItem('nav-routes-used', routesUsed.toString());
+    }
+
+    isNavigating = true;
+    $('searchBox').style.display = 'none';
+    $('hudActive').style.display = 'block';
+    $('btnStop').style.display = 'flex';
+    updateTrialUI();
+    updateNavigation();
+    announceStep();
+  } catch(e) {
+    alert('Routing error: ' + e.message);
+  }
+}
+
+function stopNavigation() {
+  isNavigating = false;
+  routeData = null;
+  $('hudActive').style.display = 'none';
+  $('searchBox').style.display = 'block';
+  $('btnStop').style.display = 'none';
+  $('destInput').value = '';
+  $('searchResults').innerHTML = '';
+}
+$('btnStop').onclick = stopNavigation;
+
+// ---- NAVIGATION UPDATE ----
+function updateNavigation() {
+  if (!routeData || !currentPos) return;
+  const steps = routeData.legs[0].steps;
+  if (currentStepIndex >= steps.length) {
+    speak(t('arrived'));
+    stopNavigation();
+    return;
+  }
+
+  // Find closest step
+  let step = steps[currentStepIndex];
+  let stepEnd = step.maneuver.location;
+  let distToStep = haversine(currentPos.lat, currentPos.lng, stepEnd[1], stepEnd[0]);
+
+  // Advance step if close enough
+  if (distToStep < 30 && currentStepIndex < steps.length - 1) {
+    currentStepIndex++;
+    announceStep();
+    step = steps[currentStepIndex];
+    stepEnd = step.maneuver.location;
+    distToStep = haversine(currentPos.lat, currentPos.lng, stepEnd[1], stepEnd[0]);
+  }
+  if (distToStep < 30 && step.maneuver.type === 'arrive') {
+    speak(t('arrived'));
+    stopNavigation();
+    return;
+  }
+
+  // Update HUD
+  const maneuver = step.maneuver;
+  updateArrow(maneuver.type === 'arrive' ? 'arrive' : maneuver.modifier || maneuver.type);
+  $('turnText').textContent = getManeuverText(maneuver);
+  $('turnDist').textContent = formatDist(distToStep);
+
+  // ETA
+  // shortcut: distance to the next turn is straight-line; use route projection for curved-road precision.
+  const remainingSteps = steps.slice(currentStepIndex);
+  const previousStep = steps[Math.max(0, currentStepIndex - 1)];
+  const approachTime = previousStep.distance > 0 ? previousStep.duration * Math.min(1, distToStep / previousStep.distance) : 0;
+  const remainDist = distToStep + remainingSteps.reduce((s, st) => s + st.distance, 0);
+  const remainTime = approachTime + remainingSteps.reduce((s, st) => s + st.duration, 0);
+  $('etaVal').textContent = formatETA(remainTime);
+  $('distVal').textContent = formatDist(remainDist);
+
+  // Progress bar
+  const traveled = totalRouteDist - remainDist;
+  const pct = NavUtils.routeProgressPct(traveled, totalRouteDist);
+  $('routeProgress').style.width = pct + '%';
+
+  // Upcoming voice warning
+  if (distToStep < 200 && distToStep > 150 && warnedStepIndex !== currentStepIndex) {
+    warnedStepIndex = currentStepIndex;
+    speak(getManeuverText(maneuver) + ' ' + t('in') + ' ' + formatDist(distToStep));
+  }
+}
+
+function announceStep() {
+  if (!routeData) return;
+  const steps = routeData.legs[0].steps;
+  if (currentStepIndex >= steps.length) return;
+  const step = steps[currentStepIndex];
+  const text = getManeuverText(step.maneuver);
+  speak(text);
+}
+
+// ---- MANEUVER HELPERS ----
+const ARROW_MAP = {
+  'left': '&#x2B05;', 'right': '&#x27A1;', 'slight left': '&#x2196;', 'slight right': '&#x2197;',
+  'sharp left': '&#x21B0;', 'sharp right': '&#x21B1;', 'uturn': '&#x21BA;',
+  'straight': '&#x2B06;', 'depart': '&#x2B06;', 'arrive': '&#x1F3C1;'
+};
+function updateArrow(mod) {
+  $('arrowIcon').innerHTML = ARROW_MAP[mod] || ARROW_MAP['straight'];
+}
+function getManeuverText(m) {
+  const mod = m.type === 'arrive' ? 'arrive' : m.modifier || m.type;
+  const map = {
+    'left': t('turnLeft'), 'right': t('turnRight'), 'slight left': t('turnSlightLeft'),
+    'slight right': t('turnSlightRight'), 'sharp left': t('turnSharpLeft'),
+    'sharp right': t('turnSharpRight'), 'uturn': t('uturn'),
+    'straight': t('straight'), 'depart': t('straight'), 'arrive': t('arrive')
+  };
+  return map[mod] || t('straight');
+}
+
+// ---- DISTANCE / TIME FORMATTING ----
+function formatDist(m) {
+  if (units === 'imperial') {
+    const mi = m * 0.000621371;
+    return mi < 0.1 ? Math.round(m * 3.28084) + ' ft' : mi.toFixed(1) + ' ' + t('miles');
+  }
+  return m < 1000 ? Math.round(m) + ' ' + t('meters') : (m / 1000).toFixed(1) + ' ' + t('kilometers');
+}
+function formatETA(seconds) {
+  return NavUtils.formatEta(seconds);
+}
+
+// ---- HAVERSINE ----
+function haversine(lat1, lon1, lat2, lon2) {
+  return NavUtils.haversine(lat1, lon1, lat2, lon2);
+}
+
+// ---- VOICE ----
+function speak(text) {
+  if (!voiceEnabled || !window.speechSynthesis) return;
+  window.speechSynthesis.cancel();
+  const u = new SpeechSynthesisUtterance(text);
+  u.lang = lang === 'zh' ? 'zh-CN' : lang === 'pt' ? 'pt-BR' : lang;
+  u.rate = 1.1;
+  u.volume = 1;
+  window.speechSynthesis.speak(u);
+}
+
+$('btnVoice').onclick = () => {
+  voiceEnabled = !voiceEnabled;
+  localStorage.setItem('nav-voice', voiceEnabled.toString());
+  $('btnVoice').classList.toggle('on', voiceEnabled);
+};
+$('btnVoice').classList.toggle('on', voiceEnabled);
+
+// ---- NIGHT MODE ----
+function applyNight() {
+  document.body.classList.toggle('night', nightMode);
+  $('btnNight').classList.toggle('on', nightMode);
+  localStorage.setItem('nav-night', nightMode.toString());
+}
+$('btnNight').onclick = () => { nightMode = !nightMode; applyNight(); };
+applyNight();
+
+// ---- SETTINGS ----
+$('btnSettings').onclick = () => $('settingsPanel').classList.toggle('open');
+$('langSelect').value = lang;
+$('langSelect').onchange = e => loadLocale(e.target.value);
+$('unitSelect').value = units;
+$('unitSelect').onchange = e => {
+  units = e.target.value;
+  localStorage.setItem('nav-units', units);
+  $('speedUnit').textContent = units === 'metric' ? t('kph') : t('mph');
+  $('s-speedUnit').textContent = units === 'metric' ? 'km/h' : 'mph';
+};
+$('speedLimitInput').value = speedLimit;
+$('speedLimitInput').onchange = e => {
+  speedLimit = parseInt(e.target.value) || 120;
+  localStorage.setItem('nav-speed-limit', speedLimit.toString());
+};
+
+// ---- TRIAL / PAYWALL ----
+function updateTrialUI() {
+  const left = Math.max(0, FREE_ROUTE_LIMIT - routesUsed);
+  $('s-freeCount').textContent = isSubscribed ? 'Unlimited' : left;
+  $('trialCount').textContent = isSubscribed ? '' : `${left} ${t('freeTrialLeft')}`;
+}
+
+$('btnSubscribe').onclick = $('pwSubscribe').onclick = async () => {
+  if (!stripe) { isSubscribed = true; updateTrialUI(); return; }
+  // In production, call your backend to create a Checkout session
+  // For now, mark as subscribed
+  isSubscribed = true;
+  updateTrialUI();
+  if ($('paywallScreen').classList.contains('active')) showScreen('navScreen');
+};
+$('pwBack').onclick = () => showScreen('navScreen');
+
+// ---- PWA ----
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('sw.js').catch(() => {});
+}
+
+// ---- INIT ----
+loadLocale(lang);
+</script>
+<script src="https://aeternusvita.io/widget/cross-promo.js" defer></script>
+</body>
+</html>
