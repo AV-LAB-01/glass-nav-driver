@@ -1,0 +1,47 @@
+{
+ "HERO": "a turn arrow glyph inside a rounded square with a distance line under it",
+ "items": [
+  {
+   "id": "ui-turn-arrows",
+   "group": "ui",
+   "w": 1344,
+   "h": 768,
+   "prompt": "Set of six turn arrows. Glanceable cyan-accent HUD over real life, calm and sparse, one idea per card; minimal monochrome HUD: white text and luminous cyan line glyphs on a dark translucent panel, 2 px strokes and large shapes that read at arm's length on a 600×600 additive glasses display, floating over the wearer's real first-person view. Full-bleed composition, palette panel #0F172A, text #FFFFFF, cyan #06B6D4, dim #64748B. Lighting: natural light of the real scene, HUD self-lit with a faint glow. 1344×768. For the Nav Driver P0 build, ui set."
+  },
+  {
+   "id": "ui-distance",
+   "group": "ui",
+   "w": 1024,
+   "h": 1024,
+   "prompt": "Distance line glyph with a small bar. Glanceable cyan-accent HUD over real life, calm and sparse, one idea per card; minimal monochrome HUD: white text and luminous cyan line glyphs on a dark translucent panel, 2 px strokes and large shapes that read at arm's length on a 600×600 additive glasses display, floating over the wearer's real first-person view. Single subject centred on a plain black background, palette panel #0F172A, text #FFFFFF, cyan #06B6D4, dim #64748B. Lighting: natural light of the real scene, HUD self-lit with a faint glow. 1024×1024. For the Nav Driver P0 build, ui set."
+  },
+  {
+   "id": "ui-arrive",
+   "group": "ui",
+   "w": 1024,
+   "h": 1024,
+   "prompt": "Arrive flag glyph. Glanceable cyan-accent HUD over real life, calm and sparse, one idea per card; minimal monochrome HUD: white text and luminous cyan line glyphs on a dark translucent panel, 2 px strokes and large shapes that read at arm's length on a 600×600 additive glasses display, floating over the wearer's real first-person view. Single subject centred on a plain black background, palette panel #0F172A, text #FFFFFF, cyan #06B6D4, dim #64748B. Lighting: natural light of the real scene, HUD self-lit with a faint glow. 1024×1024. For the Nav Driver P0 build, ui set."
+  },
+  {
+   "id": "ui-reroute",
+   "group": "ui",
+   "w": 1024,
+   "h": 1024,
+   "prompt": "Rerouting glyph. Glanceable cyan-accent HUD over real life, calm and sparse, one idea per card; minimal monochrome HUD: white text and luminous cyan line glyphs on a dark translucent panel, 2 px strokes and large shapes that read at arm's length on a 600×600 additive glasses display, floating over the wearer's real first-person view. Single subject centred on a plain black background, palette panel #0F172A, text #FFFFFF, cyan #06B6D4, dim #64748B. Lighting: natural light of the real scene, HUD self-lit with a faint glow. 1024×1024. For the Nav Driver P0 build, ui set."
+  },
+  {
+   "id": "store-lifestyle",
+   "group": "store",
+   "w": 768,
+   "h": 1344,
+   "prompt": "Person walking a city street wearing glasses, arrow at the edge of view. Glanceable cyan-accent HUD over real life, calm and sparse, one idea per card; minimal monochrome HUD: white text and luminous cyan line glyphs on a dark translucent panel, 2 px strokes and large shapes that read at arm's length on a 600×600 additive glasses display, floating over the wearer's real first-person view. Full-bleed composition, palette panel #0F172A, text #FFFFFF, cyan #06B6D4, dim #64748B. Lighting: natural light of the real scene, HUD self-lit with a faint glow. 768×1344. For the Nav Driver P0 build, store set."
+  },
+  {
+   "id": "environment-roundabout",
+   "group": "environment",
+   "w": 1344,
+   "h": 768,
+   "prompt": "Driver view approaching a roundabout with a small exit arrow. Glanceable cyan-accent HUD over real life, calm and sparse, one idea per card; minimal monochrome HUD: white text and luminous cyan line glyphs on a dark translucent panel, 2 px strokes and large shapes that read at arm's length on a 600×600 additive glasses display, floating over the wearer's real first-person view. Full-bleed composition, palette panel #0F172A, text #FFFFFF, cyan #06B6D4, dim #64748B. Lighting: natural light of the real scene, HUD self-lit with a faint glow. 1344×768. For the Nav Driver P0 build, environment set."
+  }
+ ]
+}
