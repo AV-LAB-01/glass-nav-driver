@@ -1,0 +1,12 @@
+{
+  "version": 1,
+  "name": "NAV Driver",
+  "description": "Turn-by-turn driving navigation HUD for Meta Ray-Ban smart glasses. Real-time directions, speed, ETA. $4.99/mo.",
+  "appearance": {
+    "theme_color": "#06B6D4",
+    "icon": {
+      "src": "icon-192.png",
+      "type": "monochrome"
+    }
+  }
+}
